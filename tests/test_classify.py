@@ -137,6 +137,16 @@ class TestGPMath:
         risk_per_txn = max(0, target_gp - 8.0) * 10.0
         assert abs(result.gp_at_risk - risk_per_txn * 5) < 0.01
 
+    def test_lora_gp_zero_when_no_old_margin(self):
+        # old_margin=0 means no prior target — lora GP should be 0, not inflated
+        txns = [_make_txn(unit_price=100.0, unit_cost=82.0, gp_percent=0.18, quantity_invoiced=10.0) for _ in range(5)]
+        change = _make_change(old_margin=0.0, new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.lora_incremental_gp == 0.0
+        assert result.gp_at_old_margin == 0.0
+        # GP at risk should still work
+        assert result.gp_at_risk >= 0.0
+
     def test_gp_at_risk_zero_when_above_target(self):
         txns = [_make_txn(unit_price=100.0, unit_cost=82.0, gp_percent=0.18, quantity_invoiced=10.0) for _ in range(5)]
         change = _make_change(new_margin=0.18)

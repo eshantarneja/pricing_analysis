@@ -41,6 +41,7 @@ def classify_customer_transactions(
     avg_margin = statistics.mean(t["gp_percent"] for t in valid)
     margin_gap = avg_margin - target_margin
 
+    has_old_margin = old_margin > 0
     lora_incremental_gp = 0.0
     gp_at_old_margin = 0.0
     gp_at_risk = 0.0
@@ -50,9 +51,10 @@ def classify_customer_transactions(
         actual_gp_per_unit = t["unit_price"] - t["unit_cost"]
         unit_cost = t["unit_cost"]
 
-        counterfactual_gp_per_unit = unit_cost * old_margin / (1 - old_margin)
-        gp_at_old_margin += counterfactual_gp_per_unit * qty
-        lora_incremental_gp += (actual_gp_per_unit - counterfactual_gp_per_unit) * qty
+        if has_old_margin:
+            counterfactual_gp_per_unit = unit_cost * old_margin / (1 - old_margin)
+            gp_at_old_margin += counterfactual_gp_per_unit * qty
+            lora_incremental_gp += (actual_gp_per_unit - counterfactual_gp_per_unit) * qty
 
         target_gp_per_unit = unit_cost * target_margin / (1 - target_margin)
         shortfall = target_gp_per_unit - actual_gp_per_unit
