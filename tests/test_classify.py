@@ -1,0 +1,144 @@
+from models import MarginChange
+from classify import classify_customer_transactions
+
+
+def _make_txn(**overrides) -> dict:
+    """Helper to build a transaction dict with sensible defaults."""
+    base = dict(
+        invoice_date="2026-03-01",
+        unit_price=100.0,
+        unit_cost=82.0,
+        quantity_invoiced=10.0,
+        gp_margin=180.0,
+        gp_percent=0.18,
+        salesperson_code="KZ",
+        sales_unit="CS",
+        customer_id="cust-1",
+        customer_name="Test Customer",
+        customer_tier="A_DIST",
+    )
+    base.update(overrides)
+    return base
+
+
+def _make_change(**overrides) -> MarginChange:
+    base = dict(
+        sku_id="sku-1",
+        customer_tier="A_DIST",
+        old_margin=0.15,
+        new_margin=0.18,
+        effective_date="2026-02-06",
+    )
+    base.update(overrides)
+    return MarginChange(**base)
+
+
+class TestClassifySystem:
+    def test_all_at_target(self):
+        txns = [_make_txn(gp_percent=0.18) for _ in range(10)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "system"
+        assert result.txn_at_target == 10
+        assert result.txn_count == 10
+        assert result.status == "10/10 txns at target"
+
+    def test_within_tolerance(self):
+        txns = [_make_txn(gp_percent=0.176) for _ in range(10)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "system"
+
+    def test_90_percent_threshold(self):
+        txns = [_make_txn(gp_percent=0.18) for _ in range(9)]
+        txns.append(_make_txn(gp_percent=0.10))
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "system"
+        assert result.txn_at_target == 9
+        assert result.status == "9/10 txns at target"
+
+
+class TestClassifyContract:
+    def test_below_threshold(self):
+        txns = [_make_txn(gp_percent=0.18) for _ in range(8)]
+        txns.extend([_make_txn(gp_percent=0.10) for _ in range(2)])
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract"
+
+    def test_fixed_price_status(self):
+        txns = [_make_txn(unit_price=85.10, gp_percent=0.10) for _ in range(10)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract"
+        assert result.status == "Fixed $85.10"
+
+    def test_variable_price_status(self):
+        txns = [
+            _make_txn(unit_price=80.0, gp_percent=0.10),
+            _make_txn(unit_price=85.0, gp_percent=0.12),
+            _make_txn(unit_price=90.0, gp_percent=0.14),
+            _make_txn(unit_price=75.0, gp_percent=0.08),
+        ]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract"
+        assert result.status.startswith("Avg $")
+        assert "below target" in result.status
+
+
+class TestSampleExclusion:
+    def test_sample_returns_none(self):
+        txns = [_make_txn(unit_price=0.50, gp_percent=0.10) for _ in range(5)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result is None
+
+
+class TestSkipBadTransactions:
+    def test_skip_zero_cost(self):
+        good_txns = [_make_txn(gp_percent=0.18) for _ in range(9)]
+        bad_txn = _make_txn(unit_cost=0.0, gp_percent=0.18)
+        txns = good_txns + [bad_txn]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.txn_count == 9
+
+    def test_skip_margin_gte_1(self):
+        good_txns = [_make_txn(gp_percent=0.18) for _ in range(9)]
+        bad_txn = _make_txn(gp_percent=1.0)
+        txns = good_txns + [bad_txn]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.txn_count == 9
+
+    def test_all_skipped_returns_none(self):
+        txns = [_make_txn(unit_cost=0.0) for _ in range(5)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result is None
+
+
+class TestGPMath:
+    def test_lora_incremental_gp(self):
+        txns = [_make_txn(unit_price=100.0, unit_cost=82.0, quantity_invoiced=10.0, gp_percent=0.18) for _ in range(10)]
+        change = _make_change(old_margin=0.15, new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        expected_counterfactual = 82.0 * 0.15 / (1 - 0.15)
+        expected_lora_per_txn = (18.0 - expected_counterfactual) * 10.0
+        assert abs(result.lora_incremental_gp - expected_lora_per_txn * 10) < 0.01
+
+    def test_gp_at_risk_below_target(self):
+        txns = [_make_txn(unit_price=90.0, unit_cost=82.0, quantity_invoiced=10.0, gp_percent=0.0889) for _ in range(5)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        target_gp = 82.0 * 0.18 / (1 - 0.18)
+        risk_per_txn = max(0, target_gp - 8.0) * 10.0
+        assert abs(result.gp_at_risk - risk_per_txn * 5) < 0.01
+
+    def test_gp_at_risk_zero_when_above_target(self):
+        txns = [_make_txn(unit_price=100.0, unit_cost=82.0, gp_percent=0.18, quantity_invoiced=10.0) for _ in range(5)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.gp_at_risk == 0.0
