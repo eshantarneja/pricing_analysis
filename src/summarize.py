@@ -12,8 +12,8 @@ def summarize_sku(sku_id: str, results: list[CustomerResult]) -> SkuSummaryResul
         system_lora_gp=sum(r.lora_incremental_gp for r in system),
         contract_count=len(contract),
         contract_volume=sum(r.total_volume for r in contract),
-        contract_gp_at_risk=sum(r.gp_at_risk for r in contract),
+        contract_gp=sum(r.contract_gp for r in contract),
         total_lora_gp=sum(r.lora_incremental_gp for r in results),
-        total_gp_at_risk=sum(r.gp_at_risk for r in results),
+        total_contract_gp=sum(r.contract_gp for r in results),
         total_customers=len(results),
     )

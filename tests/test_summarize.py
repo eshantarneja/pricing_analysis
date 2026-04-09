@@ -19,7 +19,7 @@ def _make_result(**overrides) -> CustomerResult:
         margin_gap=0.0,
         gp_at_old_margin=400.0,
         lora_incremental_gp=100.0,
-        gp_at_risk=0.0,
+        contract_gp=0.0,
         avg_price=85.0,
         price_stddev=0.10,
         status="9/10 txns at target",
@@ -32,9 +32,9 @@ def _make_result(**overrides) -> CustomerResult:
 
 def test_summarize_mixed():
     results = [
-        _make_result(classification="system", total_volume=100.0, lora_incremental_gp=50.0, gp_at_risk=0.0),
-        _make_result(customer_id="cust-2", classification="system", total_volume=200.0, lora_incremental_gp=80.0, gp_at_risk=0.0),
-        _make_result(customer_id="cust-3", classification="contract", total_volume=150.0, lora_incremental_gp=30.0, gp_at_risk=25.0),
+        _make_result(classification="system", total_volume=100.0, lora_incremental_gp=50.0, contract_gp=0.0),
+        _make_result(customer_id="cust-2", classification="system", total_volume=200.0, lora_incremental_gp=80.0, contract_gp=0.0),
+        _make_result(customer_id="cust-3", classification="contract", total_volume=150.0, lora_incremental_gp=30.0, contract_gp=-25.0),
     ]
     summary = summarize_sku("sku-1", results)
     assert summary.system_count == 2
@@ -42,9 +42,9 @@ def test_summarize_mixed():
     assert summary.system_lora_gp == 130.0
     assert summary.contract_count == 1
     assert summary.contract_volume == 150.0
-    assert summary.contract_gp_at_risk == 25.0
+    assert summary.contract_gp == -25.0
     assert summary.total_lora_gp == 160.0
-    assert summary.total_gp_at_risk == 25.0
+    assert summary.total_contract_gp == -25.0
     assert summary.total_customers == 3
 
 

@@ -153,13 +153,29 @@ class TestGPMath:
         expected_lora_per_txn = (18.0 - expected_counterfactual) * 10.0
         assert abs(result.lora_incremental_gp - expected_lora_per_txn * 10) < 0.01
 
-    def test_gp_at_risk_below_target(self):
+    def test_contract_gp_negative_when_below_target(self):
+        # unit_price=90, unit_cost=82 -> actual_gp_per_unit=8
+        # target_gp_per_unit = 82 * 0.18 / 0.82 = 18.0
+        # contract_gp per txn = (8 - 18) * 10 = -100
         txns = [_make_txn(unit_price=90.0, unit_cost=82.0, quantity_invoiced=10.0, gp_percent=0.0889) for _ in range(5)]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
         target_gp = 82.0 * 0.18 / (1 - 0.18)
-        risk_per_txn = max(0, target_gp - 8.0) * 10.0
-        assert abs(result.gp_at_risk - risk_per_txn * 5) < 0.01
+        expected_per_txn = (8.0 - target_gp) * 10.0
+        assert abs(result.contract_gp - expected_per_txn * 5) < 0.01
+        assert result.contract_gp < 0
+
+    def test_contract_gp_positive_when_above_target(self):
+        # unit_price=100, unit_cost=82 -> actual_gp_per_unit=18
+        # target_gp_per_unit = 82 * 0.12 / 0.88 = 11.18
+        # contract_gp per txn = (18 - 11.18) * 10 = +68.2
+        txns = [_make_txn(unit_price=100.0, unit_cost=82.0, quantity_invoiced=10.0, gp_percent=0.18) for _ in range(5)]
+        change = _make_change(new_margin=0.12)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        target_gp = 82.0 * 0.12 / (1 - 0.12)
+        expected_per_txn = (18.0 - target_gp) * 10.0
+        assert abs(result.contract_gp - expected_per_txn * 5) < 0.01
+        assert result.contract_gp > 0
 
     def test_lora_gp_zero_when_no_old_margin(self):
         # old_margin=0 means no prior target — lora GP should be 0, not inflated
@@ -169,10 +185,11 @@ class TestGPMath:
         assert result.lora_incremental_gp == 0.0
         assert result.gp_at_old_margin == 0.0
         # GP at risk should still work
-        assert result.gp_at_risk >= 0.0
+        assert result.contract_gp >= 0.0  # no target shortfall when at target
 
-    def test_gp_at_risk_zero_when_above_target(self):
+    def test_contract_gp_zero_when_exactly_at_target(self):
+        # margin exactly equals target -> contract_gp = 0
         txns = [_make_txn(unit_price=100.0, unit_cost=82.0, gp_percent=0.18, quantity_invoiced=10.0) for _ in range(5)]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert result.gp_at_risk == 0.0
+        assert abs(result.contract_gp) < 0.01

@@ -30,7 +30,7 @@ def test_customer_result_fields():
         margin_gap=0.0,
         gp_at_old_margin=400.0,
         lora_incremental_gp=100.0,
-        gp_at_risk=0.0,
+        contract_gp=0.0,
         avg_price=85.0,
         price_stddev=0.10,
         status="9/10 txns at target",

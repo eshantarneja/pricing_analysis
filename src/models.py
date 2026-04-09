@@ -42,7 +42,7 @@ class CustomerResult:
     margin_gap: float
     gp_at_old_margin: float
     lora_incremental_gp: float
-    gp_at_risk: float
+    contract_gp: float  # positive = above target, negative = below target
     avg_price: float | None
     price_stddev: float | None
     status: str
@@ -58,7 +58,7 @@ class SkuSummaryResult:
     system_lora_gp: float
     contract_count: int
     contract_volume: float
-    contract_gp_at_risk: float
+    contract_gp: float  # sum of contract_gp for contract customers
     total_lora_gp: float
-    total_gp_at_risk: float
+    total_contract_gp: float  # sum of contract_gp for all customers
     total_customers: int

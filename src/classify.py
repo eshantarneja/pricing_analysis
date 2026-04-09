@@ -45,7 +45,7 @@ def classify_customer_transactions(
     has_old_margin = old_margin > 0
     lora_incremental_gp = 0.0
     gp_at_old_margin = 0.0
-    gp_at_risk = 0.0
+    contract_gp = 0.0
 
     for t in valid:
         qty = t["quantity_invoiced"]
@@ -58,9 +58,7 @@ def classify_customer_transactions(
             lora_incremental_gp += (actual_gp_per_unit - counterfactual_gp_per_unit) * qty
 
         target_gp_per_unit = unit_cost * target_margin / (1 - target_margin)
-        shortfall = target_gp_per_unit - actual_gp_per_unit
-        if shortfall > 0:
-            gp_at_risk += shortfall * qty
+        contract_gp += (actual_gp_per_unit - target_gp_per_unit) * qty
 
     prices = [t["unit_price"] for t in valid]
     price_stddev = statistics.stdev(prices) if len(prices) > 1 else 0.0
@@ -96,7 +94,7 @@ def classify_customer_transactions(
         margin_gap=margin_gap,
         gp_at_old_margin=gp_at_old_margin,
         lora_incremental_gp=lora_incremental_gp,
-        gp_at_risk=gp_at_risk,
+        contract_gp=contract_gp,
         avg_price=avg_price,
         price_stddev=price_stddev,
         status=status,

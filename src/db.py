@@ -116,7 +116,7 @@ def write_results(
                 "margin_gap": float(r.margin_gap),
                 "gp_at_old_margin": float(r.gp_at_old_margin),
                 "lora_incremental_gp": float(r.lora_incremental_gp),
-                "gp_at_risk": float(r.gp_at_risk),
+                "contract_gp": float(r.contract_gp),
                 "avg_price": float(r.avg_price) if r.avg_price is not None else None,
                 "price_stddev": float(r.price_stddev) if r.price_stddev is not None else None,
                 "status": r.status,
@@ -140,9 +140,9 @@ def write_results(
             "system_lora_gp": float(s.system_lora_gp),
             "contract_count": s.contract_count,
             "contract_volume": float(s.contract_volume),
-            "contract_gp_at_risk": float(s.contract_gp_at_risk),
+            "contract_gp": float(s.contract_gp),
             "total_lora_gp": float(s.total_lora_gp),
-            "total_gp_at_risk": float(s.total_gp_at_risk),
+            "total_contract_gp": float(s.total_contract_gp),
             "total_customers": s.total_customers,
         }
         for s in sku_summaries
