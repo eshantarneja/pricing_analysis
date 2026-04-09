@@ -49,6 +49,14 @@ class TestClassifySystem:
         result = classify_customer_transactions(txns, change, "sku-1")
         assert result.classification == "system"
 
+    def test_within_upper_tolerance(self):
+        # 0.205 is within +3pp of 0.18 target -> at target
+        txns = [_make_txn(gp_percent=0.205) for _ in range(10)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "system"
+        assert result.txn_at_target == 10
+
     def test_90_percent_threshold(self):
         txns = [_make_txn(gp_percent=0.18) for _ in range(9)]
         txns.append(_make_txn(gp_percent=0.10))
@@ -57,6 +65,22 @@ class TestClassifySystem:
         assert result.classification == "system"
         assert result.txn_at_target == 9
         assert result.status == "9/10 txns at target"
+
+    def test_above_upper_tolerance_is_not_at_target(self):
+        # 0.25 is +7pp above 0.18 target -> NOT at target -> contract
+        txns = [_make_txn(gp_percent=0.25) for _ in range(10)]
+        change = _make_change(new_margin=0.18)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract"
+        assert result.txn_at_target == 0
+
+    def test_way_above_target_fixed_price(self):
+        # Simulates the White Pudding case: fixed price, cost dropped, margin way above target
+        txns = [_make_txn(unit_price=110.41, gp_percent=0.325) for _ in range(10)]
+        change = _make_change(new_margin=0.12, old_margin=0.115)
+        result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract"
+        assert result.status == "Fixed $110.41"
 
 
 class TestClassifyContract:

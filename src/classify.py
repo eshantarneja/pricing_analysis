@@ -1,7 +1,8 @@
 import statistics
 from models import MarginChange, CustomerResult
 
-TARGET_TOLERANCE = 0.005
+TARGET_TOLERANCE_LOWER = 0.005   # 0.5pp below target
+TARGET_TOLERANCE_UPPER = 0.03    # 3pp above target
 SYSTEM_THRESHOLD = 0.90
 SAMPLE_PRICE_THRESHOLD = 1.0
 FIXED_PRICE_STDDEV_THRESHOLD = 0.50
@@ -29,7 +30,7 @@ def classify_customer_transactions(
 
     txn_at_target = sum(
         1 for t in valid
-        if t["gp_percent"] >= target_margin - TARGET_TOLERANCE
+        if target_margin - TARGET_TOLERANCE_LOWER <= t["gp_percent"] <= target_margin + TARGET_TOLERANCE_UPPER
     )
     txn_count = len(valid)
 
