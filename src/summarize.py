@@ -3,7 +3,7 @@ from models import CustomerResult, SkuSummaryResult
 
 def summarize_sku(sku_id: str, results: list[CustomerResult]) -> SkuSummaryResult:
     system = [r for r in results if r.classification == "system"]
-    contract = [r for r in results if r.classification == "contract"]
+    contract = [r for r in results if r.classification in ("contract_above", "contract_below")]
 
     return SkuSummaryResult(
         sku_id=sku_id,

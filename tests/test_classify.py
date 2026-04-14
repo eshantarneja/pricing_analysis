@@ -66,12 +66,12 @@ class TestClassifySystem:
         assert result.txn_at_target == 9
         assert result.status == "9/10 txns at target"
 
-    def test_above_upper_tolerance_is_not_at_target(self):
-        # 0.25 is +7pp above 0.18 target -> NOT at target -> contract
+    def test_above_upper_tolerance_is_contract_above(self):
+        # 0.25 is +7pp above 0.18 target -> contract_above
         txns = [_make_txn(gp_percent=0.25) for _ in range(10)]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert result.classification == "contract"
+        assert result.classification == "contract_above"
         assert result.txn_at_target == 0
 
     def test_way_above_target_fixed_price(self):
@@ -79,26 +79,27 @@ class TestClassifySystem:
         txns = [_make_txn(unit_price=110.41, gp_percent=0.325) for _ in range(10)]
         change = _make_change(new_margin=0.12, old_margin=0.115)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert result.classification == "contract"
+        assert result.classification == "contract_above"
         assert result.status == "Fixed $110.41"
 
 
 class TestClassifyContract:
-    def test_below_threshold(self):
+    def test_below_target_is_contract_below(self):
+        # 8 at target, 2 well below -> avg margin pulled below target -> contract_below
         txns = [_make_txn(gp_percent=0.18) for _ in range(8)]
         txns.extend([_make_txn(gp_percent=0.10) for _ in range(2)])
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert result.classification == "contract"
+        assert result.classification == "contract_below"
 
-    def test_fixed_price_status(self):
+    def test_fixed_price_below(self):
         txns = [_make_txn(unit_price=85.10, gp_percent=0.10) for _ in range(10)]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert result.classification == "contract"
+        assert result.classification == "contract_below"
         assert result.status == "Fixed $85.10"
 
-    def test_variable_price_status(self):
+    def test_variable_price_below(self):
         txns = [
             _make_txn(unit_price=80.0, gp_percent=0.10),
             _make_txn(unit_price=85.0, gp_percent=0.12),
@@ -107,7 +108,7 @@ class TestClassifyContract:
         ]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert result.classification == "contract"
+        assert result.classification == "contract_below"
         assert result.status.startswith("Avg $")
         assert "below target" in result.status
 
@@ -160,6 +161,7 @@ class TestGPMath:
         txns = [_make_txn(unit_price=90.0, unit_cost=82.0, quantity_invoiced=10.0, gp_percent=0.0889) for _ in range(5)]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract_below"
         target_gp = 82.0 * 0.18 / (1 - 0.18)
         expected_per_txn = (8.0 - target_gp) * 10.0
         assert abs(result.contract_gp - expected_per_txn * 5) < 0.01
@@ -172,6 +174,7 @@ class TestGPMath:
         txns = [_make_txn(unit_price=100.0, unit_cost=82.0, quantity_invoiced=10.0, gp_percent=0.18) for _ in range(5)]
         change = _make_change(new_margin=0.12)
         result = classify_customer_transactions(txns, change, "sku-1")
+        assert result.classification == "contract_above"
         target_gp = 82.0 * 0.12 / (1 - 0.12)
         expected_per_txn = (18.0 - target_gp) * 10.0
         assert abs(result.contract_gp - expected_per_txn * 5) < 0.01

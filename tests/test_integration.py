@@ -52,7 +52,7 @@ def test_classify_real_data(client):
         for cust_txns in by_cust.values():
             result = classify_customer_transactions(cust_txns, c, c.sku_id)
             if result is not None:
-                assert result.classification in ("system", "contract")
+                assert result.classification in ("system", "contract_above", "contract_below")
                 assert result.txn_count > 0
                 return
     pytest.skip("No valid transactions found in first 10 changes")

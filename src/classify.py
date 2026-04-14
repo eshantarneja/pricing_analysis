@@ -35,11 +35,16 @@ def classify_customer_transactions(
     txn_count = len(valid)
 
     ratio = txn_at_target / txn_count
-    classification = "system" if ratio >= SYSTEM_THRESHOLD else "contract"
+    avg_margin = statistics.mean(t["gp_percent"] for t in valid)
+    if ratio >= SYSTEM_THRESHOLD:
+        classification = "system"
+    elif avg_margin >= target_margin:
+        classification = "contract_above"
+    else:
+        classification = "contract_below"
 
     total_volume = sum(t["quantity_invoiced"] for t in valid)
     total_gp = sum(t["gp_margin"] for t in valid)
-    avg_margin = statistics.mean(t["gp_percent"] for t in valid)
     margin_gap = avg_margin - target_margin
 
     has_old_margin = old_margin > 0
@@ -57,7 +62,7 @@ def classify_customer_transactions(
             gp_at_old_margin += counterfactual_gp_per_unit * qty
             lora_incremental_gp += (actual_gp_per_unit - counterfactual_gp_per_unit) * qty
 
-        if classification == "contract":
+        if classification != "system":
             target_gp_per_unit = unit_cost * target_margin / (1 - target_margin)
             contract_gp += (actual_gp_per_unit - target_gp_per_unit) * qty
 
@@ -69,7 +74,7 @@ def classify_customer_transactions(
     elif price_stddev < FIXED_PRICE_STDDEV_THRESHOLD:
         status = f"Fixed ${avg_price:.2f}"
     else:
-        direction = "below" if margin_gap < 0 else "above"
+        direction = "below" if classification == "contract_below" else "above"
         status = f"Avg ${avg_price:.2f}, {margin_gap * 100:+.1f}% {direction} target"
 
     rep_counts: dict[str, int] = {}
