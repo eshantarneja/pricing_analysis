@@ -57,8 +57,9 @@ def classify_customer_transactions(
             gp_at_old_margin += counterfactual_gp_per_unit * qty
             lora_incremental_gp += (actual_gp_per_unit - counterfactual_gp_per_unit) * qty
 
-        target_gp_per_unit = unit_cost * target_margin / (1 - target_margin)
-        contract_gp += (actual_gp_per_unit - target_gp_per_unit) * qty
+        if classification == "contract":
+            target_gp_per_unit = unit_cost * target_margin / (1 - target_margin)
+            contract_gp += (actual_gp_per_unit - target_gp_per_unit) * qty
 
     prices = [t["unit_price"] for t in valid]
     price_stddev = statistics.stdev(prices) if len(prices) > 1 else 0.0

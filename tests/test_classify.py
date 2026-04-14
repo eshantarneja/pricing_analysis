@@ -184,12 +184,13 @@ class TestGPMath:
         result = classify_customer_transactions(txns, change, "sku-1")
         assert result.lora_incremental_gp == 0.0
         assert result.gp_at_old_margin == 0.0
-        # GP at risk should still work
-        assert result.contract_gp >= 0.0  # no target shortfall when at target
+        # contract_gp should be 0 for system customers
+        assert result.contract_gp == 0.0
 
-    def test_contract_gp_zero_when_exactly_at_target(self):
-        # margin exactly equals target -> contract_gp = 0
+    def test_contract_gp_zero_for_system_customers(self):
+        # system customers get contract_gp=0 even if margin differs slightly from target
         txns = [_make_txn(unit_price=100.0, unit_cost=82.0, gp_percent=0.18, quantity_invoiced=10.0) for _ in range(5)]
         change = _make_change(new_margin=0.18)
         result = classify_customer_transactions(txns, change, "sku-1")
-        assert abs(result.contract_gp) < 0.01
+        assert result.classification == "system"
+        assert result.contract_gp == 0.0
